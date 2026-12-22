@@ -1,0 +1,1103 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Epic Battles 3D — Amir_Temur</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #0b0e14; color: #f0d799;
+    font-family: 'Segoe UI', Tahoma, sans-serif;
+  }
+
+  /* YOTIQ (LANDSCAPE) TEKSHIRUVI */
+  #rotateOverlay {
+    position: fixed; inset: 0; z-index: 9999;
+    background: radial-gradient(circle, #1b2233 0%, #080a0f 100%);
+    display: none; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 20px;
+  }
+  #rotateOverlay .phone-icon {
+    font-size: 64px; animation: rotatePhone 2s infinite ease-in-out; margin-bottom: 20px;
+  }
+  @keyframes rotatePhone {
+    0%, 30% { transform: rotate(0deg); }
+    60%, 100% { transform: rotate(90deg); }
+  }
+  @media (orientation: portrait) and (max-width: 900px) {
+    #rotateOverlay { display: flex; }
+  }
+
+  /* 3D CANVAS */
+  #canvas3D {
+    position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1;
+    touch-action: none; display: block;
+  }
+
+  /* YUQORI PANEL */
+  #topBar {
+    position: fixed; top: 0; left: 0; right: 0; height: 48px; z-index: 20;
+    background: linear-gradient(180deg, rgba(20,23,34,0.95), rgba(10,12,18,0.88));
+    border-bottom: 2px solid #b88b3b;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 14px; font-size: 13px; font-weight: bold;
+  }
+  .stat-group { display: flex; align-items: center; gap: 12px; }
+  .gold-text { color: #ffd700; }
+  .btn-gold {
+    background: linear-gradient(180deg, #d4a548, #9c7124); color: #111;
+    border: 1px solid #ffe08a; padding: 5px 12px; border-radius: 6px;
+    font-weight: bold; cursor: pointer; font-size: 12px;
+  }
+
+  /* ASOSIY MENYU */
+  #mainMenu {
+    position: fixed; inset: 0; z-index: 30;
+    background: radial-gradient(circle at center, rgba(25,30,45,0.75) 0%, rgba(8,10,15,0.92) 100%);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 54px 16px 12px; overflow-y: auto;
+  }
+  .title-wrap { text-align: center; margin-bottom: 14px; }
+  h1.title {
+    font-size: clamp(24px, 5vw, 40px); letter-spacing: 3px; text-transform: uppercase;
+    background: linear-gradient(180deg, #fff3c4, #c9932b);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 4px 10px rgba(0,0,0,0.85));
+  }
+  .subtitle { color: #9fb2d4; font-size: 12px; margin-top: 2px; }
+
+  .menu-grid {
+    display: grid; grid-template-columns: repeat(3, minmax(140px, 190px));
+    gap: 10px; width: 100%; max-width: 640px;
+  }
+  .menu-btn {
+    background: linear-gradient(180deg, #23293a, #141824);
+    border: 1px solid #7a6236; color: #f5d896; padding: 12px 10px;
+    border-radius: 10px; font-size: 13px; font-weight: bold; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 5px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.6); transition: 0.15s;
+  }
+  .menu-btn:active { transform: scale(0.96); border-color: #ffd700; }
+  .menu-btn.primary {
+    grid-column: span 2; background: linear-gradient(180deg, #2b5c9e, #17325c);
+    border-color: #6cb2ff; color: #fff;
+  }
+  .menu-icon { font-size: 22px; }
+
+  .flag-banner {
+    margin-top: 12px; background: rgba(15,19,28,0.85);
+    border: 1px solid #444c63; border-radius: 8px; padding: 6px 14px;
+    display: flex; align-items: center; gap: 12px; font-size: 12px;
+  }
+  .flag-preview-box {
+    width: 42px; height: 30px; border: 2px solid #ffd700;
+    display: flex; align-items: center; justify-content: center; font-size: 16px;
+  }
+
+  /* JANG HUD (PASTKI PANEL) */
+  #battleHUD {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 20;
+    background: linear-gradient(0deg, rgba(10,13,20,0.97), rgba(20,25,38,0.9));
+    border-top: 2px solid #b88b3b; padding: 6px 10px;
+    display: none; flex-direction: column; gap: 6px;
+  }
+  #battleHUD.active { display: flex; }
+
+  #battleInfoBar {
+    display: flex; justify-content: space-between; align-items: center; font-size: 12px;
+  }
+
+  #squadBar {
+    display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px;
+  }
+  .squad-chip {
+    min-width: 82px; background: #1d2436; border: 1px solid #4d5b7c;
+    border-radius: 6px; padding: 4px 6px; font-size: 11px; cursor: pointer;
+    flex-shrink: 0; text-align: center;
+  }
+  .squad-chip.selected { border-color: #ffd700; background: #2e3b59; box-shadow: 0 0 8px #ffd70088; }
+  .hp-bar { height: 4px; background: #333; border-radius: 2px; margin-top: 3px; overflow: hidden; }
+  .hp-fill { height: 100%; background: #38d96b; width: 100%; }
+
+  #strategyBar { display: flex; gap: 6px; }
+  .strat-btn {
+    flex: 1; padding: 6px 4px; font-size: 11px; font-weight: bold;
+    border-radius: 6px; border: 1px solid #7a6236; background: #252d40;
+    color: #f5d17f; cursor: pointer;
+  }
+  .strat-btn:active { background: #b8862b; color: #000; }
+
+  /* MODALLAR */
+  .modal {
+    position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,0.82);
+    display: none; align-items: center; justify-content: center; padding: 12px;
+  }
+  .modal.active { display: flex; }
+  .modal-content {
+    background: #151821; border: 2px solid #b88b3b; border-radius: 12px;
+    width: 100%; max-width: 620px; max-height: 85vh; overflow-y: auto; padding: 14px;
+  }
+  .modal-header {
+    display: flex; justify-content: space-between; align-items: center;
+    border-bottom: 1px solid #333a4d; padding-bottom: 8px; margin-bottom: 10px;
+  }
+  .modal-header h2 { font-size: 16px; color: #f5d17f; }
+  .close-btn {
+    background: #2b3142; color: #fff; border: none; width: 28px; height: 28px;
+    border-radius: 50%; font-size: 14px; cursor: pointer;
+  }
+
+  .unit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 8px; }
+  .unit-card {
+    background: #1e2330; border: 1px solid #3c455e; border-radius: 8px;
+    padding: 8px; display: flex; flex-direction: column; gap: 5px; font-size: 12px;
+  }
+  .unit-card.owned { border-color: #d4a548; }
+  .unit-head { display: flex; justify-content: space-between; font-weight: bold; }
+  .unit-stats { font-size: 11px; color: #9aa7c2; line-height: 1.35; }
+  .unit-actions { display: flex; gap: 5px; margin-top: 4px; }
+  .small-btn {
+    flex: 1; padding: 4px; font-size: 11px; font-weight: bold; border-radius: 5px;
+    border: none; cursor: pointer; background: #36415c; color: #fff;
+  }
+  .small-btn.buy { background: #b8862b; color: #000; }
+  .small-btn.upg { background: #2b6cb0; color: #fff; }
+
+  #toast {
+    position: fixed; top: 56px; left: 50%; transform: translateX(-50%);
+    background: rgba(20,25,35,0.95); border: 1px solid #ffd700;
+    color: #ffd700; padding: 6px 16px; border-radius: 20px; font-size: 12px;
+    font-weight: bold; z-index: 100; display: none; pointer-events: none;
+  }
+  select, input[type="text"] {
+    background: #1e2433; color: #fff; border: 1px solid #5c6a8a;
+    padding: 7px; border-radius: 6px; width: 100%; margin-top: 4px; font-size: 13px;
+  }
+  label { font-size: 12px; color: #a9b7d4; display: block; margin-top: 8px; }
+</style>
+</head>
+<body>
+
+<!-- YOTIQ USHLASH OGOHLANTIRISHI -->
+<div id="rotateOverlay">
+  <div class="phone-icon">📱</div>
+  <h2 style="color:#ffd700; margin-bottom:8px;">Telefonni Yonboshlab (Gorizontal) Ushlang!</h2>
+  <p style="color:#9fb2d4; font-size:13px; max-width:300px;">
+    Bu 3D strategik jang oʻyini yotiq (Landscape) rejimda toʻliq ekranga moslashadi.
+  </p>
+</div>
+
+<!-- 3D JANG MAYDONI -->
+<canvas id="canvas3D"></canvas>
+
+<!-- YUQORI PANEL -->
+<div id="topBar">
+  <div class="stat-group">
+    <span>🛡️ Amir_Temur</span>
+    <span id="honorBadge" style="color:#c9932b;">LVL VIII</span>
+  </div>
+  <div class="stat-group">
+    <span class="gold-text">🪙 <span id="goldDisplay">1782</span></span>
+    <span>🏆 <span id="rankDisplay">724</span> Pts</span>
+    <button class="btn-gold" id="homeBtn" style="display:none;" onclick="exitBattleToMenu()">Menyu</button>
+  </div>
+</div>
+
+<!-- ASOSIY MENYU -->
+<div id="mainMenu">
+  <div class="title-wrap">
+    <h1 class="title">EPIC BATTLES 3D</h1>
+    <div class="subtitle">Amir_Temur — 3D Professional Strategiya</div>
+  </div>
+
+  <div class="menu-grid">
+    <button class="menu-btn primary" onclick="openMatchmaking('online')">
+      <span class="menu-icon">⚔️</span>
+      <span>ONLAYN JANG (PvP & AI)</span>
+    </button>
+    <button class="menu-btn" onclick="openMatchmaking('offline')">
+      <span class="menu-icon">🚩</span>
+      <span>OFFLINE KAMPANIYA</span>
+    </button>
+    <button class="menu-btn" onclick="openArmyShop()">
+      <span class="menu-icon">🏹</span>
+      <span>ARMIYA & KUCHAYTIRISH</span>
+    </button>
+    <button class="menu-btn" onclick="openFlagModal()">
+      <span class="menu-icon">🛡️</span>
+      <span>ARMOYA / BAYROQ</span>
+    </button>
+    <button class="menu-btn" onclick="openRankModal()">
+      <span class="menu-icon">🏆</span>
+      <span>REYTINGLAR</span>
+    </button>
+  </div>
+
+  <div class="flag-banner">
+    <div class="flag-preview-box" id="flagBoxPreview">🦅</div>
+    <div>
+      <div style="font-weight:bold; color:#f5d17f;" id="flagMottoPreview">Temur Kuchi</div>
+      <div style="font-size:11px; color:#9fb2d4;">3D maydonda armoyangiz koʻtarilib turadi</div>
+    </div>
+  </div>
+</div>
+
+<!-- JANG HUD -->
+<div id="battleHUD">
+  <div id="battleInfoBar">
+    <span id="battleTimer">⏱️ 120s</span>
+    <span id="battleStatus">Boʻlinmani tanlab, maydonga bosing yoki strategiya tanlang</span>
+    <span id="battleHp">HP: 100%</span>
+  </div>
+  <div id="squadBar"></div>
+  <div id="strategyBar">
+    <button class="strat-btn" onclick="setStrategy('attack')">⚔️ Hujum</button>
+    <button class="strat-btn" onclick="setStrategy('defend')">🛡️ Himoya</button>
+    <button class="strat-btn" onclick="setStrategy('flank')">🏹 Yoyilish</button>
+    <button class="strat-btn" onclick="setStrategy('all')">👥 Hammasini tanla</button>
+  </div>
+</div>
+
+<!-- MODAL: ARMIYA -->
+<div class="modal" id="armyModal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h2>⚔️ 3D Armiya va Askarlar</h2>
+      <button class="close-btn" onclick="closeModal('armyModal')">✕</button>
+    </div>
+    <div class="unit-grid" id="unitShopGrid"></div>
+  </div>
+</div>
+
+<!-- MODAL: BAYROQ -->
+<div class="modal" id="flagModal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h2>🛡️ Armoyani Joylashtirish</h2>
+      <button class="close-btn" onclick="closeModal('flagModal')">✕</button>
+    </div>
+    <label>Bayroq Rangi:</label>
+    <select id="flagColorInput">
+      <option value="#1e4d9c">Moviy (Qirollik)</option>
+      <option value="#8c1d1d">Qizil (Jangovar)</option>
+      <option value="#1c6b36">Yashil (Tabiat)</option>
+      <option value="#3a285c">Binafsha (Zulmat)</option>
+      <option value="#b8862b">Oltin (Saltanat)</option>
+    </select>
+    <label>Armoya Belnisi:</label>
+    <select id="flagIconInput">
+      <option value="🦅">🦅 Lochin</option>
+      <option value="🐺">🐺 Boʻri</option>
+      <option value="🐉">🐉 Ajdar</option>
+      <option value="⚔️">⚔️ Qilichlar</option>
+      <option value="👑">👑 Toj</option>
+      <option value="☀️">☀️ Quyosh</option>
+    </select>
+    <label>Shior:</label>
+    <input type="text" id="flagMottoInput" maxlength="18" value="Temur Kuchi">
+    <button class="btn-gold" style="width:100%; margin-top:12px; padding:9px;" onclick="saveFlag()">Saqlash</button>
+  </div>
+</div>
+
+<!-- MODAL: REYTING -->
+<div class="modal" id="rankModal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h2>🏆 Global Reyting</h2>
+      <button class="close-btn" onclick="closeModal('rankModal')">✕</button>
+    </div>
+    <div id="rankList" style="font-size:13px; line-height:1.8;"></div>
+  </div>
+</div>
+
+<!-- MODAL: MATCH -->
+<div class="modal" id="matchModal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h2 id="matchTitle">Jang Turini Tanlang</h2>
+      <button class="close-btn" onclick="closeModal('matchModal')">✕</button>
+    </div>
+    <div id="matchOptions" style="display:flex; flex-direction:column; gap:8px;"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<!-- THREE.JS 3D KUTUBXONASI -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* =========================================================
+   1. OʻYINCHI STATE
+========================================================= */
+const state = {
+  gold: 1782,
+  honor: 724,
+  level: 8,
+  flag: { color: "#1e4d9c", icon: "🦅", motto: "Temur Kuchi" },
+  unitTypes: [
+    { id: 'king', name: 'Qirol', icon: '🤴', emoji3d: '♛', cost: 0, count: 1, level: 1, hp: 480, dmg: 45, speed: 3.2, range: 2.2, type: 'melee', color: 0xffd700 },
+    { id: 'heavy', name: 'Ogʻir Piyoda', icon: '🛡️', emoji3d: '▣', cost: 180, count: 2, level: 2, hp: 340, dmg: 26, speed: 2.4, range: 2.0, type: 'melee', color: 0x5b84c4 },
+    { id: 'archer', name: 'Kamonchi', icon: '🏹', emoji3d: '➶', cost: 150, count: 3, level: 3, hp: 150, dmg: 28, speed: 2.8, range: 11.0, type: 'ranged', color: 0x2e8b57 },
+    { id: 'cavalry', name: 'Otliq', icon: '🐎', emoji3d: '♞', cost: 220, count: 1, level: 2, hp: 250, dmg: 35, speed: 5.2, range: 2.3, type: 'melee', color: 0xb87333 },
+    { id: 'spearmen', name: 'Nayzaboz', icon: '🔱', emoji3d: '↑', cost: 140, count: 1, level: 1, hp: 210, dmg: 24, speed: 3.0, range: 2.6, type: 'melee', color: 0x4682b4 },
+    { id: 'wizard', name: 'Sehrgar', icon: '🧙', emoji3d: '✦', cost: 320, count: 1, level: 1, hp: 140, dmg: 52, speed: 2.6, range: 9.5, type: 'ranged', color: 0x7b68ee },
+    { id: 'orc', name: 'Mahluq (Ork)', icon: '👹', emoji3d: '☠', cost: 200, count: 1, level: 1, hp: 310, dmg: 33, speed: 3.8, range: 2.1, type: 'melee', color: 0x6b8e23 },
+    { id: 'giant', name: 'Bahaybat Gigant', icon: '🗿', emoji3d: '♜', cost: 400, count: 0, level: 1, hp: 680, dmg: 60, speed: 1.8, range: 2.5, type: 'melee', color: 0x8b7d6b },
+    { id: 'dragon', name: 'Ajdaho', icon: '🐉', emoji3d: '♨', cost: 650, count: 0, level: 1, hp: 750, dmg: 85, speed: 4.4, range: 9.0, type: 'dragon', color: 0xd9381e }
+  ],
+  onlineLeaderboard: [
+    { name: "NomongonN1#64875", pts: 7692 },
+    { name: "Syphilis#83511", pts: 7367 },
+    { name: "PH", pts: 7191 },
+    { name: "Agat#15628", pts: 7018 },
+    { name: "Amir_Temur (Siz)", pts: 724 }
+  ]
+};
+
+function updateTopBar() {
+  document.getElementById('goldDisplay').innerText = state.gold;
+  document.getElementById('rankDisplay').innerText = state.honor;
+  const lvlRoman = ["0","I","II","III","IV","V","VI","VII","VIII","IX","X"][Math.min(10, state.level)];
+  document.getElementById('honorBadge').innerText = "LVL " + lvlRoman;
+  document.getElementById('flagMottoPreview').innerText = state.flag.motto;
+  const prev = document.getElementById('flagBoxPreview');
+  prev.style.background = state.flag.color;
+  prev.innerText = state.flag.icon;
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.innerText = msg;
+  t.style.display = 'block';
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.style.display = 'none', 2500);
+}
+function openModal(id) { document.getElementById(id).classList.add('active'); }
+function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+
+/* =========================================================
+   2. ARMIYA & BAYROQ & REYTING
+========================================================= */
+function openArmyShop() { renderArmyShop(); openModal('armyModal'); }
+
+function renderArmyShop() {
+  const grid = document.getElementById('unitShopGrid');
+  grid.innerHTML = '';
+  state.unitTypes.forEach((u, idx) => {
+    const owned = u.count > 0;
+    const upgCost = Math.floor(u.cost * 0.6 * u.level);
+    const card = document.createElement('div');
+    card.className = 'unit-card' + (owned ? ' owned' : '');
+    card.innerHTML = `
+      <div class="unit-head">
+        <span>${u.icon} ${u.name}</span>
+        <span style="color:#ffd700;">x${u.count}</span>
+      </div>
+      <div class="unit-stats">
+        Daraja: <b>Lv.${u.level}</b> • HP: ${Math.floor(u.hp * (1 + (u.level-1)*0.25))}<br>
+        Zarar: ${Math.floor(u.dmg * (1 + (u.level-1)*0.25))} • Tezlik: ${u.speed}
+      </div>
+      <div class="unit-actions">
+        <button class="small-btn buy" onclick="buyUnit(${idx})">
+          ${owned ? 'Yana olish' : 'Sotib olish'} (${u.cost}🪙)
+        </button>
+        ${owned ? `<button class="small-btn upg" onclick="upgradeUnit(${idx})">Kuchaytirish (${upgCost}🪙)</button>` : ''}
+      </div>
+    `;
+    grid.appendChild(card);
+  });
+}
+
+function buyUnit(idx) {
+  const u = state.unitTypes[idx];
+  if (state.gold < u.cost) return showToast("Oltin yetarli emas!");
+  state.gold -= u.cost;
+  u.count++;
+  updateTopBar(); renderArmyShop();
+  showToast(`${u.name} safiga qoʻshildi!`);
+}
+
+function upgradeUnit(idx) {
+  const u = state.unitTypes[idx];
+  const cost = Math.floor(u.cost * 0.6 * u.level);
+  if (state.gold < cost) return showToast("Oltin yetarli emas!");
+  state.gold -= cost;
+  u.level++;
+  updateTopBar(); renderArmyShop();
+  showToast(`${u.name} Lv.${u.level} ga kuchaytirildi!`);
+}
+
+function openFlagModal() {
+  document.getElementById('flagColorInput').value = state.flag.color;
+  document.getElementById('flagIconInput').value = state.flag.icon;
+  document.getElementById('flagMottoInput').value = state.flag.motto;
+  openModal('flagModal');
+}
+function saveFlag() {
+  state.flag.color = document.getElementById('flagColorInput').value;
+  state.flag.icon = document.getElementById('flagIconInput').value;
+  state.flag.motto = document.getElementById('flagMottoInput').value || "Temur Kuchi";
+  updateTopBar();
+  if (typeof buildPlayerFlag3D === 'function') buildPlayerFlag3D();
+  closeModal('flagModal');
+  showToast("3D Armoya yangilandi!");
+}
+
+function openRankModal() {
+  state.onlineLeaderboard[4].pts = state.honor;
+  const list = [...state.onlineLeaderboard].sort((a,b)=>b.pts - a.pts);
+  document.getElementById('rankList').innerHTML = list.map((p, i) => `
+    <div style="display:flex; justify-content:space-between; border-bottom:1px solid #2b3142; padding:4px 0;">
+      <span>${i+1}. ${p.name}</span>
+      <span style="color:#ffd700; font-weight:bold;">${p.pts} Pts</span>
+    </div>
+  `).join('');
+  openModal('rankModal');
+}
+
+/* =========================================================
+   3. 3D THREE.JS SAHNASI
+========================================================= */
+let scene, camera, renderer, clock;
+let unitsGroup, projectilesGroup, playerFlagGroup;
+let battle = {
+  active: false,
+  mode: 'offline',
+  preset: 1,
+  reward: 164,
+  units: [],
+  projectiles: [],
+  selectedSquadId: 0,
+  strategy: 'attack',
+  playerHp: 100,
+  enemyHp: 100,
+  timeLeft: 120,
+  camAngle: 0.35,
+  camPitch: 0.62,
+  camDist: 26
+};
+
+function initThreeJS() {
+  const canvas = document.getElementById('canvas3D');
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x162436);
+  scene.fog = new THREE.FogExp2(0x162436, 0.014);
+
+  camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 200);
+  clock = new THREE.Clock();
+
+  // Yorugʻlik
+  const hemi = new THREE.HemisphereLight(0xfff0cc, 0x2a3b24, 0.85);
+  scene.add(hemi);
+
+  const sun = new THREE.DirectionalLight(0xffe6b3, 1.1);
+  sun.position.set(18, 30, 16);
+  sun.castShadow = true;
+  sun.shadow.mapSize.width = 1024;
+  sun.shadow.mapSize.height = 1024;
+  scene.add(sun);
+
+  // 3D Yer maydoni
+  const groundGeo = new THREE.PlaneGeometry(60, 44, 20, 20);
+  groundGeo.rotateX(-Math.PI / 2);
+  const posAttr = groundGeo.attributes.position;
+  for (let i = 0; i < posAttr.count; i++) {
+    const x = posAttr.getX(i), z = posAttr.getZ(i);
+    if (Math.abs(x) < 22 && Math.abs(z) < 16) {
+      posAttr.setY(i, (Math.sin(x*0.4)*Math.cos(z*0.4))*0.12);
+    } else {
+      posAttr.setY(i, Math.random()*0.8 + 0.3);
+    }
+  }
+  groundGeo.computeVertexNormals();
+  const groundMat = new THREE.MeshLambertMaterial({ color: 0x2d5a27 });
+  const ground = new THREE.Mesh(groundGeo, groundMat);
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  // Maydon ramkasi
+  const borderGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(44, 0.2, 32));
+  const borderLine = new THREE.LineSegments(borderGeo, new THREE.LineBasicMaterial({ color: 0xffd700 }));
+  borderLine.position.y = 0.2;
+  scene.add(borderLine);
+
+  // Atrofda 3D daraxtlar va qal'a minoralari
+  for (let i = 0; i < 26; i++) {
+    const angle = (i / 26) * Math.PI * 2;
+    const rad = 26 + (i % 3) * 3;
+    const tx = Math.cos(angle) * rad * 1.2;
+    const tz = Math.sin(angle) * rad * 0.85;
+    createTree(tx, 0, tz);
+  }
+  createTower(-21, 0, -14);
+  createTower(21, 0, -14);
+  createTower(-21, 0, 14);
+  createTower(21, 0, 14);
+
+  unitsGroup = new THREE.Group();
+  projectilesGroup = new THREE.Group();
+  scene.add(unitsGroup);
+  scene.add(projectilesGroup);
+
+  // Oʻyinchi bayrogʻi (Armoyasi) 3D ustunda
+  buildPlayerFlag3D();
+
+  window.addEventListener('resize', onResize);
+  setup3DCameraControls(canvas);
+  animate3D();
+}
+
+function createTree(x, y, z) {
+  const g = new THREE.Group();
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.32, 1.6, 6), new THREE.MeshLambertMaterial({ color: 0x5c3d24 }));
+  trunk.position.y = 0.8;
+  const crown = new THREE.Mesh(new THREE.ConeGeometry(1.1, 2.5, 7), new THREE.MeshLambertMaterial({ color: 0x1f4f23 }));
+  crown.position.y = 2.4;
+  g.add(trunk, crown);
+  g.position.set(x, y, z);
+  g.scale.setScalar(0.9 + Math.random()*0.5);
+  scene.add(g);
+}
+
+function createTower(x, y, z) {
+  const g = new THREE.Group();
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.9, 4.5, 8), new THREE.MeshLambertMaterial({ color: 0x5a6070 }));
+  base.position.y = 2.25;
+  const top = new THREE.Mesh(new THREE.ConeGeometry(1.9, 1.6, 8), new THREE.MeshLambertMaterial({ color: 0x8c1d1d }));
+  top.position.y = 5.2;
+  g.add(base, top);
+  g.position.set(x, y, z);
+  scene.add(g);
+}
+
+function buildPlayerFlag3D() {
+  if (playerFlagGroup) scene.remove(playerFlagGroup);
+  playerFlagGroup = new THREE.Group();
+
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 4.2, 8), new THREE.MeshLambertMaterial({ color: 0xd4a548 }));
+  pole.position.y = 2.1;
+  playerFlagGroup.add(pole);
+
+  const colorHex = parseInt(state.flag.color.replace('#', '0x'), 16);
+  const cloth = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.35, 0.08), new THREE.MeshLambertMaterial({ color: colorHex }));
+  cloth.position.set(1.15, 3.35, 0);
+  cloth.name = 'flagCloth';
+  playerFlagGroup.add(cloth);
+
+  playerFlagGroup.position.set(-18.5, 0, -11.5);
+  scene.add(playerFlagGroup);
+}
+
+function onResize() {
+  if (!renderer || !camera) return;
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+}
+
+function updateCamera3D() {
+  if (!camera) return;
+  const targetX = 0, targetY = 1.2, targetZ = 1.5;
+  const x = targetX + Math.sin(battle.camAngle) * battle.camDist;
+  const z = targetZ + Math.cos(battle.camAngle) * battle.camDist * Math.cos(battle.camPitch);
+  const y = targetY + Math.sin(battle.camPitch) * battle.camDist;
+  camera.position.set(x, y, z);
+  camera.lookAt(targetX, targetY, targetZ);
+}
+
+function setup3DCameraControls(canvas) {
+  let dragging = false, moved = false, lastX = 0, lastY = 0;
+
+  canvas.addEventListener('pointerdown', e => {
+    dragging = true; moved = false;
+    lastX = e.clientX; lastY = e.clientY;
+  });
+
+  canvas.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    const dx = e.clientX - lastX;
+    const dy = e.clientY - lastY;
+    if (Math.abs(dx) > 5 || Math.abs(dy) > 5) moved = true;
+    lastX = e.clientX; lastY = e.clientY;
+
+    // Kamera aylantirish
+    battle.camAngle -= dx * 0.008;
+    battle.camPitch = Math.max(0.32, Math.min(1.15, battle.camPitch + dy * 0.006));
+  });
+
+  canvas.addEventListener('pointerup', e => {
+    dragging = false;
+    if (!battle.active || moved) return;
+
+    // Bosilgan joyga tanlangan boʻlinmani yuborish (Raycast)
+    const unit = battle.units.find(u => u.id === battle.selectedSquadId && u.alive);
+    if (!unit) return;
+
+    const rect = canvas.getBoundingClientRect();
+    const ndcX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    const ndcY = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    const raycaster = new THREE.Raycaster();
+    raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), camera);
+
+    // Y=0 tekisligi bilan kesishish nuqtasi
+    const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    const point = new THREE.Vector3();
+    if (raycaster.ray.intersectPlane(plane, point)) {
+      const tx = Math.max(-20, Math.min(20, point.x));
+      const tz = Math.max(-14, Math.min(14, point.z));
+      if (battle.strategy === 'attack') {
+        unit.targetX = tx;
+        unit.targetZ = tz;
+      } else if (battle.strategy === 'defend') {
+        unit.targetX = -12;
+        unit.targetZ = tz;
+      } else if (battle.strategy === 'flank') {
+        unit.targetX = Math.max(-5, tx);
+        unit.targetZ = tz;
+      }
+    }
+  });
+
+  // Sichqoncha gʻildiragi bilan yaqinlashtirish
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    battle.camDist = Math.max(14, Math.min(42, battle.camDist + e.deltaY * 0.02));
+  }, { passive: false });
+}
+
+/* =========================================================
+   4. 3D ASKAR YARATISH
+========================================================= */
+function createUnitMesh3D(unit) {
+  const g = new THREE.Group();
+  const scale = unit.type.id === 'giant' ? 1.6 : unit.type.id === 'dragon' ? 1.45 : unit.type.id === 'king' ? 1.25 : 1.0;
+
+  const bodyMat = new THREE.MeshLambertMaterial({ color: unit.owner === 'player' ? 0x2b5c9e : 0x9e2b2b });
+  const armorMat = new THREE.MeshLambertMaterial({ color: unit.type.color });
+
+  // Tana
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.52, 1.1, 8), bodyMat);
+  torso.position.y = 0.85;
+  torso.castShadow = true;
+  g.add(torso);
+
+  // Bosh
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.34, 10, 10), armorMat);
+  head.position.y = 1.62;
+  head.castShadow = true;
+  g.add(head);
+
+  // Oyoqlar
+  const legMat = new THREE.MeshLambertMaterial({ color: 0x2b2f3a });
+  const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.65, 6), legMat);
+  legL.position.set(-0.22, 0.32, 0);
+  const legR = legL.clone(); legR.position.x = 0.22;
+  g.add(legL, legR);
+
+  // Qurol / Xususiyat
+  if (unit.type.id === 'archer') {
+    const bow = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.05, 6, 12, Math.PI), new THREE.MeshLambertMaterial({ color: 0xd4a548 }));
+    bow.position.set(0.52, 1.05, 0);
+    bow.rotation.z = -Math.PI / 2;
+    g.add(bow);
+  } else if (unit.type.id === 'wizard') {
+    const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.9, 6), new THREE.MeshLambertMaterial({ color: 0x7b68ee }));
+    staff.position.set(0.55, 1.15, 0);
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), new THREE.MeshBasicMaterial({ color: 0x66e0ff }));
+    orb.position.set(0.55, 2.15, 0);
+    g.add(staff, orb);
+  } else if (unit.type.id === 'dragon') {
+    // Ajdaho qanotlari
+    const wingMat = new THREE.MeshLambertMaterial({ color: 0xd9381e, side: THREE.DoubleSide });
+    const wL = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.1, 0.7), wingMat);
+    wL.position.set(-1.0, 1.3, 0); wL.rotation.z = 0.35;
+    const wR = wL.clone(); wR.position.x = 1.0; wR.rotation.z = -0.35;
+    g.add(wL, wR);
+  } else {
+    // Qilich / Nayza
+    const sword = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.1, 0.16), new THREE.MeshLambertMaterial({ color: 0xdadada }));
+    sword.position.set(0.55, 1.1, 0.2);
+    sword.rotation.x = 0.4;
+    g.add(sword);
+  }
+
+  // Tanlanganlik halqasi (3D)
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.75, 0.92, 20),
+    new THREE.MeshBasicMaterial({ color: 0xffd700, side: THREE.DoubleSide })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.05;
+  ring.name = 'selectRing';
+  ring.visible = false;
+  g.add(ring);
+
+  // HP bar (3D tepada)
+  const hpBg = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.12), new THREE.MeshBasicMaterial({ color: 0x111111, side: THREE.DoubleSide }));
+  hpBg.position.y = 2.25 * scale;
+  hpBg.name = 'hpBg';
+  const hpFill = new THREE.Mesh(new THREE.PlaneGeometry(1.08, 0.09), new THREE.MeshBasicMaterial({ color: unit.owner === 'player' ? 0x38d96b : 0xff4d4d, side: THREE.DoubleSide }));
+  hpFill.position.set(0, 2.25 * scale, 0.01);
+  hpFill.name = 'hpFill';
+  g.add(hpBg, hpFill);
+
+  g.scale.setScalar(scale);
+  return g;
+}
+
+/* =========================================================
+   5. MATCHMAKING & JANGNI BOSHLASH
+========================================================= */
+function openMatchmaking(mode) {
+  const title = document.getElementById('matchTitle');
+  const opts = document.getElementById('matchOptions');
+  title.innerText = mode === 'online' ? '🌐 Onlayn 3D Jang (PvP & AI)' : '🚩 Offline 3D Kampaniya';
+  if (mode === 'online') {
+    opts.innerHTML = `
+      <button class="menu-btn primary" onclick="startBattle3D('online', 1)">⚔️ Tezkor Onlayn 2v2 (150🪙)</button>
+      <button class="menu-btn" onclick="startBattle3D('online', 2)">⚔️ Onlayn 4v4 Klassik (250🪙)</button>
+      <button class="menu-btn" onclick="startBattle3D('online', 3)">👑 Onlayn Master (350🪙)</button>
+    `;
+  } else {
+    opts.innerHTML = `
+      <button class="menu-btn primary" onclick="startBattle3D('offline', 1)">🚩 Bosqich 32: 2v2 Jang (164🪙)</button>
+      <button class="menu-btn" onclick="startBattle3D('offline', 2)">🛡️ Qal'ani Himoya Qilish (220🪙)</button>
+      <button class="menu-btn" onclick="startBattle3D('offline', 3)">🐉 Ajdarlar Uyası (400🪙)</button>
+    `;
+  }
+  openModal('matchModal');
+}
+
+function startBattle3D(mode, preset) {
+  closeModal('matchModal');
+  document.getElementById('mainMenu').style.display = 'none';
+  document.getElementById('battleHUD').classList.add('active');
+  document.getElementById('homeBtn').style.display = 'inline-block';
+
+  initBattleUnits3D(mode, preset);
+  battle.active = true;
+  battle.timeLeft = 120;
+  battle.camAngle = 0.35;
+  battle.camPitch = 0.62;
+  battle.camDist = 26;
+}
+
+function initBattleUnits3D(mode, preset) {
+  // Eski 3D modellarni tozalash
+  while (unitsGroup.children.length > 0) unitsGroup.remove(unitsGroup.children[0]);
+  while (projectilesGroup.children.length > 0) projectilesGroup.remove(projectilesGroup.children[0]);
+
+  battle.mode = mode;
+  battle.preset = preset;
+  battle.units = [];
+  battle.projectiles = [];
+  battle.reward = mode === 'online' ? (preset * 90 + 60) : (preset === 1 ? 164 : preset === 2 ? 220 : 400);
+  battle.selectedSquadId = 0;
+  battle.strategy = 'attack';
+
+  let idx = 0;
+  // Oʻyinchi boʻlinmalari (chap tomonda)
+  state.unitTypes.forEach(u => {
+    for (let i = 0; i < Math.min(u.count, 3); i++) {
+      const mult = 1 + (u.level - 1) * 0.25;
+      const x = -16 + (idx % 3) * 2.4;
+      const z = -10 + Math.floor(idx / 3) * 4.2;
+      const unit = {
+        id: idx,
+        owner: 'player',
+        type: u,
+        name: u.name,
+        x, z,
+        targetX: x, targetZ: z,
+        hp: u.hp * mult,
+        maxHp: u.hp * mult,
+        dmg: u.dmg * mult,
+        speed: u.speed,
+        range: u.range,
+        isRanged: u.type === 'ranged' || u.type === 'dragon',
+        cooldown: 0,
+        alive: true,
+        mesh: null,
+        ringMesh: null,
+        hpFillMesh: null
+      };
+      unit.mesh = createUnitMesh3D(unit);
+      unit.mesh.position.set(unit.x, 0.15, unit.z);
+      unit.ringMesh = unit.mesh.getObjectByName('selectRing');
+      unit.hpFillMesh = unit.mesh.getObjectByName('hpFill');
+      unitsGroup.add(unit.mesh);
+      battle.units.push(unit);
+      idx++;
+      if (battle.units.length >= 10) break;
+    }
+  });
+
+  // Dushman boʻlinmalari (oʻng tomonda)
+  const enemyPool = [
+    state.unitTypes[1], state.unitTypes[2], state.unitTypes[3],
+    state.unitTypes[6], state.unitTypes[5],
+    preset >= 2 ? state.unitTypes[7] : state.unitTypes[4],
+    mode === 'online' || preset === 3 ? state.unitTypes[8] : state.unitTypes[0]
+  ];
+  const enemyCount = 5 + preset * 2 + (mode === 'online' ? 1 : 0);
+  for (let i = 0; i < enemyCount; i++) {
+    const u = enemyPool[i % enemyPool.length];
+    const mult = mode === 'online' ? 1.15 : 0.95 + preset * 0.15;
+    const x = 16 - (i % 3) * 2.5;
+    const z = -10 + Math.floor(i / 3) * 4.2;
+    const unit = {
+      id: 100 + i,
+      owner: 'enemy',
+      type: u,
+      name: u.name,
+      x, z,
+      targetX: x, targetZ: z,
+      hp: u.hp * mult,
+      maxHp: u.hp * mult,
+      dmg: u.dmg * mult,
+      speed: u.speed * 0.9,
+      range: u.range,
+      isRanged: u.type === 'ranged' || u.type === 'dragon',
+      cooldown: 0,
+      alive: true,
+      mesh: null,
+      ringMesh: null,
+      hpFillMesh: null
+    };
+    unit.mesh = createUnitMesh3D(unit);
+    unit.mesh.position.set(unit.x, 0.15, unit.z);
+    unit.mesh.rotation.y = -Math.PI / 2;
+    unit.hpFillMesh = unit.mesh.getObjectByName('hpFill');
+    unitsGroup.add(unit.mesh);
+    battle.units.push(unit);
+  }
+
+  renderSquadBar3D();
+}
+
+function renderSquadBar3D() {
+  const bar = document.getElementById('squadBar');
+  bar.innerHTML = '';
+  const playerUnits = battle.units.filter(u => u.owner === 'player');
+  playerUnits.forEach(u => {
+    const chip = document.createElement('div');
+    chip.className = 'squad-chip' + (u.id === battle.selectedSquadId ? ' selected' : '');
+    const hpPct = Math.max(0, (u.hp / u.maxHp) * 100);
+    chip.innerHTML = `
+      <div>${u.type.icon} ${u.name.slice(0,7)}</div>
+      <div class="hp-bar"><div class="hp-fill" style="width:${hpPct}%; background:${hpPct>40?'#38d96b':'#e04848'};"></div></div>
+    `;
+    chip.onclick = () => {
+      battle.selectedSquadId = (battle.selectedSquadId === u.id) ? -1 : u.id;
+      renderSquadBar3D();
+    };
+    bar.appendChild(chip);
+  });
+}
+
+function setStrategy(strat) {
+  battle.strategy = strat;
+  const playerUnits = battle.units.filter(u => u.owner === 'player' && u.alive);
+  if (strat === 'all') {
+    playerUnits.forEach(u => {
+      u.targetX = 13;
+      u.targetZ = u.z * 0.7;
+    });
+    showToast("Barcha boʻlinmalarga hujum buyrugʻi!");
+    return;
+  }
+  playerUnits.forEach(u => {
+    if (u.id === battle.selectedSquadId) {
+      if (strat === 'attack') { u.targetX = 15; u.targetZ = u.z; }
+      if (strat === 'defend') { u.targetX = -12; }
+      if (strat === 'flank') { u.targetX = 4; u.targetZ = -12; }
+    }
+  });
+  showToast("Strategiya: " + strat.toUpperCase());
+}
+
+/* =========================================================
+   6. 3D JANG LOOPI
+========================================================= */
+function animate3D() {
+  requestAnimationFrame(animate3D);
+  const dt = Math.min(0.05, clock.getDelta());
+
+  if (battle.active) {
+    updateBattle3D(dt);
+  }
+
+  // Bayroq hilpirashi
+  if (playerFlagGroup) {
+    const cloth = playerFlagGroup.getObjectByName('flagCloth');
+    if (cloth) cloth.rotation.y = Math.sin(performance.now() * 0.004) * 0.15;
+  }
+
+  updateCamera3D();
+  renderer.render(scene, camera);
+}
+
+function updateBattle3D(dt) {
+  battle.timeLeft -= dt;
+  const playerAlive = battle.units.filter(u => u.owner === 'player' && u.alive);
+  const enemyAlive = battle.units.filter(u => u.owner === 'enemy' && u.alive);
+
+  // HUD yangilash
+  document.getElementById('battleTimer').innerText = `⏱️ ${Math.ceil(battle.timeLeft)}s`;
+  battle.playerHp = Math.min(100, Math.round((playerAlive.length / 6) * 100));
+  document.getElementById('battleHp').innerText = `HP: ${battle.playerHp}%`;
+
+  if (playerAlive.length === 0) return finishBattle3D(false);
+  if (enemyAlive.length === 0) return finishBattle3D(true);
+  if (battle.timeLeft <= 0) return finishBattle3D(battle.playerHp >= battle.enemyHp);
+
+  // Dushman AI
+  enemyAlive.forEach(e => {
+    let nearest = null, minD = 9999;
+    playerAlive.forEach(p => {
+      const d = Math.hypot(p.x - e.x, p.z - e.z);
+      if (d < minD) { minD = d; nearest = p; }
+    });
+    if (nearest) {
+      e.targetX = nearest.x;
+      e.targetZ = nearest.z;
+    }
+  });
+
+  // Har bir boʻlinma update
+  battle.units.forEach(u => {
+    if (!u.alive) return;
+    u.cooldown -= dt;
+
+    const opponents = battle.units.filter(o => o.owner !== u.owner && o.alive);
+    let target = null, closestDist = 9999;
+    opponents.forEach(o => {
+      const d = Math.hypot(o.x - u.x, o.z - u.z);
+      if (d < closestDist) { closestDist = d; target = o; }
+    });
+
+    if (target && closestDist <= u.range) {
+      // Jang!
+      if (u.cooldown <= 0) {
+        u.cooldown = u.isRanged ? 1.1 : 0.75;
+        if (u.isRanged) {
+          spawnProjectile3D(u, target);
+        } else {
+          target.hp -= u.dmg;
+          if (target.hp <= 0) {
+            target.alive = false;
+            target.mesh.visible = false;
+            renderSquadBar3D();
+          }
+        }
+      }
+    } else {
+      // 3D harakat
+      const dx = u.targetX - u.x;
+      const dz = u.targetZ - u.z;
+      const dist = Math.hypot(dx, dz) || 1;
+      if (dist > 0.15) {
+        u.x += (dx / dist) * u.speed * dt;
+        u.z += (dz / dist) * u.speed * dt;
+        u.x = Math.max(-20, Math.min(20, u.x));
+        u.z = Math.max(-14, Math.min(14, u.z));
+
+        // Yoʻnalishga qarab burilish
+        u.mesh.rotation.y = Math.atan2(dx, dz);
+      }
+    }
+
+    // 3D Mesh joylashuvi
+    u.mesh.position.x = u.x;
+    u.mesh.position.z = u.z;
+    // Jonli nafas olish effekti
+    u.mesh.position.y = 0.15 + Math.abs(Math.sin(performance.now() * 0.005 + u.id)) * 0.08;
+
+    // Tanlanganlik halqasi
+    if (u.ringMesh) {
+      u.ringMesh.visible = (u.owner === 'player' && u.id === battle.selectedSquadId);
+      u.ringMesh.rotation.z += dt * 1.5;
+    }
+
+    // HP bar yangilash
+    if (u.hpFillMesh) {
+      const ratio = Math.max(0.001, u.hp / u.maxHp);
+      u.hpFillMesh.scale.x = ratio;
+      u.hpFillMesh.position.x = -(1 - ratio) * 0.54;
+    }
+  });
+
+  // 3D Snaryadlar (oʻqlar / ajdar olovi)
+  for (let i = battle.projectiles.length - 1; i >= 0; i--) {
+    const p = battle.projectiles[i];
+    p.t += dt * 2.4;
+    p.mesh.position.lerpVectors(p.startVec, p.endVec, Math.min(1, p.t));
+    if (p.t >= 1) {
+      if (p.target && p.target.alive) {
+        p.target.hp -= p.dmg;
+        if (p.target.hp <= 0) {
+          p.target.alive = false;
+          p.target.mesh.visible = false;
+          renderSquadBar3D();
+        }
+      }
+      projectilesGroup.remove(p.mesh);
+      battle.projectiles.splice(i, 1);
+    }
+  }
+}
+
+function spawnProjectile3D(fromUnit, toUnit) {
+  const startVec = new THREE.Vector3(fromUnit.x, 1.5, fromUnit.z);
+  const endVec = new THREE.Vector3(toUnit.x, 1.2, toUnit.z);
+  const isDragon = fromUnit.type.id === 'dragon';
+  const mat = new THREE.MeshBasicMaterial({ color: isDragon ? 0xff5500 : 0xffd700 });
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(isDragon ? 0.28 : 0.14, 8, 8), mat);
+  mesh.position.copy(startVec);
+  projectilesGroup.add(mesh);
+
+  battle.projectiles.push({
+    mesh, startVec, endVec,
+    target: toUnit, dmg: fromUnit.dmg, t: 0
+  });
+}
+
+function finishBattle3D(isWin) {
+  battle.active = false;
+  if (isWin) {
+    state.gold += battle.reward;
+    state.honor += 15;
+    if (state.honor >= 800 && state.level === 8) state.level = 9;
+    showToast(`🏆 3D GʻALABA! +${battle.reward} Oltin, +15 Reyting!`);
+  } else {
+    state.gold += 20;
+    showToast(`💀 Magʻlubiyat! +20 Oltin tasalli mukofoti.`);
+  }
+  updateTopBar();
+  exitBattleToMenu();
+}
+
+function exitBattleToMenu() {
+  battle.active = false;
+  document.getElementById('battleHUD').classList.remove('active');
+  document.getElementById('mainMenu').style.display = 'flex';
+  document.getElementById('homeBtn').style.display = 'none';
+}
+
+/* =========================================================
+   7. ISHGA TUSHIRISH
+========================================================= */
+window.addEventListener('load', () => {
+  updateTopBar();
+  initThreeJS();
+});
+</script>
+</body>
+</html>
